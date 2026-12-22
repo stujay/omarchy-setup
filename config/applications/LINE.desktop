@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Name=LINE
+Comment=LINE
+Exec=line-webapp-launch
+Terminal=false
+Type=Application
+Icon=line
+StartupNotify=true
+StartupWMClass=chrome-ophjlpahpchlmihnnnihgmmeilfjmjjc__index.html-Default

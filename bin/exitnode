@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Offer this machine as a Tailscale exit node. Usage: exitnode on|off|status
+set -euo pipefail
+conf=/etc/sysctl.d/99-tailscale.conf
+
+status() {
+  tailscale debug prefs | jq -r 'if ((.AdvertiseRoutes // []) | index("0.0.0.0/0")) then "advertising: yes" else "advertising: no" end'
+  tailscale status --json | jq -r 'if .Self.ExitNodeOption then "approved in Tailscale admin: yes" else "approved in Tailscale admin: no" end'
+  echo "ipv4 forwarding: $(cat /proc/sys/net/ipv4/ip_forward)"
+}
+
+root_sh() { if [ -t 0 ]; then sudo sh -c "$1"; else pkexec sh -c "$1"; fi; }
+
+case "${1:-status}" in
+  on)
+    root_sh "printf 'net.ipv4.ip_forward = 1\nnet.ipv6.conf.all.forwarding = 1\n' > $conf && sysctl -q -p $conf && tailscale set --advertise-exit-node=true"
+    status
+    echo "First time: approve it at https://login.tailscale.com/admin/machines (this machine > Edit route settings > Use as exit node)."
+    echo "The laptop must be awake and online while others use it."
+    ;;
+  off)
+    # Runtime forwarding is left alone (Docker needs it); the sysctl file is removed.
+    root_sh "tailscale set --advertise-exit-node=false && rm -f $conf"
+    status
+    ;;
+  status) status ;;
+  *) echo "usage: exitnode on|off|status" >&2; exit 2 ;;
+esac

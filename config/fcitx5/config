@@ -1,0 +1,26 @@
+# Ctrl+Space toggles Latin ↔ last IME (Mac muscle memory)
+# Shift lone-tap for quick Latin ↔ IME toggle
+
+[Hotkey/TriggerKeys]
+0=Control+space
+1=Zenkaku_Hankaku
+2=Hangul
+
+[Hotkey/ActivateKeys]
+0=Henkan
+
+[Hotkey/DeactivateKeys]
+0=Muhenkan
+
+[Hotkey/AltTriggerKeys]
+0=Shift_L
+1=Shift_R
+
+[Hotkey/EnumerateGroupForwardKeys]
+
+[Hotkey/EnumerateGroupBackwardKeys]
+
+[Behavior]
+ActiveByDefault=False
+ShowPreeditForPassword=False
+PinyinEnableChinese=Both

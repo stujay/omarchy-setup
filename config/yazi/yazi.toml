@@ -1,0 +1,25 @@
+# Yazi configuration (overrides on top of defaults)
+# See: https://yazi-rs.github.io/docs/configuration/yazi
+# Uses `show_hidden` + `[mgr]` prefixed options override the defaults.
+
+#:schema https://yazi-rs.github.io/schemas/yazi.json
+
+[mgr]
+# Show hidden files by default (toggle with .)
+show_hidden = true
+# Sort directories first
+sort_dir_first = true
+# Natural sort (1.txt before 10.txt)
+sort_by = "natural"
+sort_sensitive = false
+
+[preview]
+# Show images in foot terminal (sixel) — works out of the box
+# Tab width for code previews
+tab_size = 4
+
+[opener]
+# Use nvim for editing (already set via $EDITOR, but explicit doesn't hurt)
+edit = [
+  { run = "nvim %s", desc = "nvim", for = "unix", block = true },
+]

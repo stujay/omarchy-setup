@@ -1,0 +1,139 @@
+#!/bin/bash
+# touchpad-fix — Force re-detect the SYNA329D I2C touchpad
+# When the touchpad fails to probe at boot (1 in 3 boots on this HP ENVY 13),
+# this script resets the Intel LPSS PCI driver and triggers a fresh probe.
+#
+# Usage: touchpad              — fix the touchpad now
+#        touchpad check        — check if it's working, fix if not
+#        touchpad status       — just report status, don't fix
+
+TOUCHPAD_I2C="i2c-SYNA329D:00"
+I2C_CONTROLLER_PCI="0000:00:15.0"
+PCI_LPSS_DRIVER="intel-lpss"  # Intel LPSS manages the PCI device on Tiger Lake
+I2C_HID_DRIVER="i2c_hid_acpi"
+
+status() {
+  # Check if the touchpad is registered as an input device
+  if grep -q 'SYNA329D.*Touchpad' /proc/bus/input/devices 2>/dev/null; then
+    echo "TOUCHPAD_OK"
+    return 0
+  fi
+  
+  # Check /sys for HID device (might be named 0018:06CB:CE14.0001)
+  if find /sys/bus/hid/devices/ -maxdepth 1 -name '*06CB:CE14*' 2>/dev/null | grep -q .; then
+    echo "TOUCHPAD_OK"
+    return 0
+  fi
+  
+  if [ -d "/sys/bus/i2c/devices/$TOUCHPAD_I2C" ]; then
+    echo "TOUCHPAD_I2C_NODE_EXISTS_BUT_UNBOUND"
+    return 1
+  fi
+  
+  echo "TOUCHPAD_GONE"
+  return 2
+}
+
+do_sysfs_write() {
+  local path="$1" val="$2"
+  if [ "$(id -u)" -eq 0 ]; then
+    echo "$val" > "$path" 2>/dev/null
+  else
+    echo "$val" | sudo tee "$path" 2>/dev/null
+  fi
+}
+
+fix() {
+  echo "🔍 Touchpad re-detection..."
+  
+  local st
+  st=$(status)
+  
+  case "$st" in
+    TOUCHPAD_OK)
+      echo "✅ Touchpad is already working!"
+      return 0
+      ;;
+    TOUCHPAD_GONE)
+      echo "⚠️  I2C device node missing — device may need a full power cycle."
+      ;;
+    TOUCHPAD_I2C_NODE_EXISTS_BUT_UNBOUND)
+      echo "⚠️  I2C device exists but HID driver failed to bind. Resetting LPSS controller..."
+      ;;
+  esac
+
+  # Step 1: Try a simple reprobe of just the HID driver (fast path)
+  if [ "$st" = "TOUCHPAD_I2C_NODE_EXISTS_BUT_UNBOUND" ]; then
+    echo "→ Attempting HID driver reprobe..."
+    do_sysfs_write "/sys/bus/i2c/drivers/$I2C_HID_DRIVER/unbind" "$TOUCHPAD_I2C"
+    sleep 1
+    do_sysfs_write "/sys/bus/i2c/drivers/$I2C_HID_DRIVER/bind" "$TOUCHPAD_I2C"
+    sleep 2
+    
+    st=$(status)
+    case "$st" in
+      TOUCHPAD_OK)
+        echo "✅ Touchpad re-detected via HID driver reprobe!"
+        return 0
+        ;;
+    esac
+  fi
+
+  # Step 2: Reset the Intel LPSS PCI controller
+  # This fully power-cycles the I2C controller, forcing a fresh probe of all children.
+  echo "→ Resetting Intel LPSS controller ($I2C_CONTROLLER_PCI)..."
+  
+  do_sysfs_write "/sys/bus/pci/drivers/$PCI_LPSS_DRIVER/unbind" "$I2C_CONTROLLER_PCI"
+  sleep 3
+  do_sysfs_write "/sys/bus/pci/drivers/$PCI_LPSS_DRIVER/bind" "$I2C_CONTROLLER_PCI"
+  sleep 4
+  
+  st=$(status)
+  case "$st" in
+    TOUCHPAD_OK)
+      echo "✅ Touchpad re-detected after LPSS controller reset!"
+      return 0
+      ;;
+  esac
+  
+  # Step 3: Last resort — full PCI bus rescan
+  echo "→ LPSS reset didn't work. Doing full PCI bus rescan..."
+  do_sysfs_write "/sys/bus/pci/rescan" "1"
+  sleep 4
+  
+  st=$(status)
+  case "$st" in
+    TOUCHPAD_OK)
+      echo "✅ Touchpad re-detected after PCI rescan!"
+      return 0
+      ;;
+  esac
+  
+  echo "❌ Could not re-detect touchpad. Try rebooting."
+  return 1
+}
+
+case "${1:-fix}" in
+  status)
+    st=$(status)
+    case "$st" in
+      TOUCHPAD_OK) echo "✅ Touchpad is working."; exit 0 ;;
+      TOUCHPAD_I2C_NODE_EXISTS_BUT_UNBOUND) echo "⚠️  Touchpad I2C node found but unbound."; exit 1 ;;
+      TOUCHPAD_GONE) echo "❌ Touchpad not found at all."; exit 2 ;;
+    esac
+    ;;
+  check)
+    st=$(status)
+    case "$st" in
+      TOUCHPAD_OK) echo "✅ Touchpad is working." ;;
+      *) fix ;;
+    esac
+    ;;
+  fix)
+    fix
+    ;;
+  *)
+    echo "Usage: $0 {fix|check|status}"
+    exit 1
+    ;;
+esac

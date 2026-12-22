@@ -1,0 +1,36 @@
+#!/bin/bash
+# Gentler idle behaviour. Edits idle.* in ~/.config/omarchy/shell.json (hot-reloads).
+#   On the power cable: no lock screen until 10 minutes idle, and the password screen stays lit 10 minutes.
+#   On battery: Omarchy's 5 minute lock, and the password screen stays lit 1 minute.
+# Omarchy itself turns the lock screen off after 5 seconds without a key, too fast for slow typing.
+#   idle-power         run the watcher (autostart)
+#   idle-power once    apply the timeouts for the current power state and exit
+CFG=$HOME/.config/omarchy/shell.json
+on_ac() { for f in /sys/class/power_supply/*/online; do [[ -e $f ]] && [[ $(<"${f%/online}/type") == Mains ]] && [[ $(<"$f") == 1 ]] && return 0; done; return 1; }
+set_idle() { # key seconds
+  grep -A4 '"idle": {' "$CFG" | grep -q "\"$1\": $2\b" && return
+  sed -i "/\"idle\": {/,/}/ s/\"$1\": [0-9]*/\"$1\": $2/" "$CFG"
+}
+apply() {
+  local screensaver=150 lock=300
+  on_ac && screensaver=1800 lock=600
+  set_idle screensaver $screensaver
+  # lock 0 means "never" (tablet mode sets that); leave it alone.
+  grep -A4 '"idle": {' "$CFG" | grep -q '"lock": 0\b' || set_idle lock $lock
+}
+keep_lit() {
+  local until=0 was_lit=false lit window
+  while sleep 3; do
+    if [[ $(omarchy-shell lock isLocked 2>/dev/null) != true ]]; then until=0; continue; fi
+    window=60; on_ac && window=600
+    lit=$(hyprctl monitors -j | jq 'any(.[]; .dpmsStatus)')
+    # new lock, or a key woke a dark screen: start the window again
+    if (( until == 0 )) || [[ $lit == true && $was_lit == false ]]; then until=$(( SECONDS + window )); fi
+    if (( SECONDS < until )); then omarchy-shell lock wake >/dev/null 2>&1; lit=true; fi
+    was_lit=$lit
+  done
+}
+apply
+[[ ${1:-} == once ]] && exit
+keep_lit &
+udevadm monitor --udev --subsystem-match=power_supply 2>/dev/null | while read -r _; do sleep 1; apply; done

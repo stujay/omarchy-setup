@@ -1,0 +1,4 @@
+MODULES+=(i2c-hid-of)
+MODULES+=(thunderbolt)
+# Tiger Lake GPIO/pinctrl — must load before i2c_designware probes the touchpad
+MODULES+=(pinctrl_tigerlake)

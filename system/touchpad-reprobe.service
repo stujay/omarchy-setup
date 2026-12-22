@@ -1,0 +1,13 @@
+[Unit]
+Description=Reprobe touchpad if it failed during boot
+After=network-online.target
+ConditionPathExists=!/sys/bus/hid/devices/*06CB:CE14*
+
+[Service]
+Type=oneshot
+ExecStart=/home/jay/.local/bin/touchpad-fix check
+RemainAfterExit=yes
+User=root
+
+[Install]
+WantedBy=multi-user.target

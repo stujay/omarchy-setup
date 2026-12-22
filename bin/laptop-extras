@@ -1,0 +1,39 @@
+#!/bin/bash
+# Krita agent helper + pyenv, nvm, rvm. Run in a terminal (asks for your password). Safe to run again.
+set -eo pipefail
+echo "== Packages: python-pyqt6, pyenv, nvm (official Arch repositories)"
+sudo pacman -S --needed python-pyqt6 pyenv nvm
+
+echo "== rvm (official installer from get.rvm.io, signature checked)"
+if [[ ! -s $HOME/.rvm/scripts/rvm ]]; then
+  gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys \
+    409B6B1796C275462A1703113804BB82D39DC0E3 7D2BAF1CF37B13E2069D6956105BD0E739499BDB
+  d=$(mktemp -d)
+  curl -fsSL https://raw.githubusercontent.com/rvm/rvm/stable/binscripts/rvm-installer -o "$d/rvm-installer"
+  curl -fsSL https://raw.githubusercontent.com/rvm/rvm/stable/binscripts/rvm-installer.asc -o "$d/rvm-installer.asc"
+  gpg --verify "$d/rvm-installer.asc" "$d/rvm-installer"
+  bash "$d/rvm-installer" stable --ignore-dotfiles
+  rm -rf "$d"
+fi
+
+mkdir -p ~/.config
+cat > ~/.config/dev-managers.sh <<'SH'
+# pyenv, nvm, rvm. mise (Omarchy) stays the default until you pick a version with one of these.
+export PYENV_ROOT="$HOME/.pyenv"
+command -v pyenv >/dev/null && eval "$(pyenv init - bash)"
+export NVM_DIR="$HOME/.nvm"
+[ -s /usr/share/nvm/nvm.sh ] && . /usr/share/nvm/nvm.sh --no-use && . /usr/share/nvm/bash_completion
+[ -s "$HOME/.rvm/scripts/rvm" ] && . "$HOME/.rvm/scripts/rvm"
+SH
+grep -q 'dev-managers.sh' ~/.bashrc || printf '\n[ -f ~/.config/dev-managers.sh ] && . ~/.config/dev-managers.sh\n' >> ~/.bashrc
+
+echo "== Krita helper"
+if pgrep -x krita >/dev/null; then
+  echo "Krita is open: close it, then run 'laptop-extras' once more to switch the helper on."
+else
+  mkdir -p ~/.local/share/krita/pykrita
+  cp -r ~/.local/share/krita-mcp/plugin/. ~/.local/share/krita/pykrita/
+  kwriteconfig6 --file kritarc --group python --key enable_kritamcp true
+  echo "Krita helper on."
+fi
+echo "== Finished. Open a new terminal."

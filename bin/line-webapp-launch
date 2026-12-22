@@ -1,0 +1,44 @@
+#!/bin/bash
+
+# Launches the installed LINE Chrome extension/app by its app ID, the way
+# Chromium launches installed packaged apps, mirroring omarchy-launch-webapp's
+# browser resolution (that script only supports --app=<url>, not --app-id=,
+# and LINE has no real web URL -- it's chrome-extension://ophjlpahpchlmihnnnihgmmeilfjmjjc/,
+# not web.line.me).
+
+LINE_APP_URL="chrome-extension://ophjlpahpchlmihnnnihgmmeilfjmjjc/index.html"
+
+browser=$(omarchy-cmd-default-browser)
+
+case $browser in
+chromium* | google-chrome* | brave* | microsoft-edge* | opera* | vivaldi* | helium*) browsers=("$browser") ;;
+*) browsers=(google-chrome.desktop chromium.desktop) ;;
+esac
+
+IFS=: read -ra data_dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+browser_exec=""
+for browser in "${browsers[@]}"; do
+  for data_dir in "${data_dirs[@]}"; do
+    entry="$data_dir/applications/$browser"
+    [[ -f $entry ]] || continue
+    while IFS= read -r line || [[ -n $line ]]; do
+      line=${line%$'\r'}
+      if [[ $line == Exec=* ]]; then
+        browser_exec=${line#Exec=}
+        browser_exec=${browser_exec%% *}
+        break
+      fi
+    done <"$entry"
+    break 2
+  done
+done
+
+if [[ -z $browser_exec ]]; then
+  echo "line-webapp-launch: LINE needs a Chromium-based browser" >&2
+  omarchy-notification-send -u critical -g 󰖟 "LINE" "Install a Chromium-based browser first" 2>/dev/null
+  exit 1
+fi
+
+if ! omarchy-cmd-browser-handoff "$browser_exec" --app="$LINE_APP_URL"; then
+  exec setsid uwsm-app -- "$browser_exec" --app="$LINE_APP_URL"
+fi

@@ -1,0 +1,34 @@
+# Extra "g" go-to shortcuts (defaults stay: gh home, gd downloads, gc config, ...)
+[[mgr.prepend_keymap]]
+on   = ["g", "w"]
+run  = "cd ~/Work"
+desc = "Go to ~/Work"
+
+[[mgr.prepend_keymap]]
+on   = ["g", "s"]
+run  = "cd ~/.ssh"
+desc = "Go to ~/.ssh"
+
+# System-clipboard mirror (XYenon/clipboard, installed manually as
+# "sysclip" under ~/.config/yazi/plugins/ — yazi's package manager
+# reserves the plain "clipboard" name for its own built-in feature now):
+# y/x still work exactly as before for pasting within Yazi (p, untouched)
+# — this just additionally pushes the yanked/cut files to the system
+# clipboard so Ctrl+V works in other apps (email, Claude desktop, etc).
+# System-paste stays on its own key (Ctrl+P) rather than plain p, since
+# folding it into p would make every normal in-Yazi paste also try to
+# import whatever's sitting in the system clipboard.
+[[mgr.prepend_keymap]]
+on   = "y"
+run  = [ "yank", 'plugin sysclip -- --action=copy' ]
+desc = "Yank (copy) + mirror to system clipboard"
+
+[[mgr.prepend_keymap]]
+on   = "x"
+run  = [ "yank --cut", 'plugin sysclip -- --action=copy' ]
+desc = "Yank (cut) + mirror to system clipboard"
+
+[[mgr.prepend_keymap]]
+on   = "<C-p>"
+run  = [ 'plugin sysclip -- --action=paste' ]
+desc = "Paste files from system clipboard"

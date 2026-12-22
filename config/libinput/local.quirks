@@ -1,0 +1,13 @@
+# Local quirks for HP ENVY Laptop 13-ba1xxx touchpad
+# SYNA329D:00 06CB:CE14 — Synaptics I2C HID touchpad
+#
+# Without this quirk, Hyprland/libinput sees it as a "Mouse" device
+# instead of a "Touchpad", losing gesture support (two-finger scroll,
+# natural scrolling, clickfinger behavior).
+
+[Synaptics 06CB:CE14 Touchpad]
+MatchBus=i2c
+MatchVendor=0x06CB
+MatchProduct=0xCE14
+MatchUdevType=touchpad
+AttrInputProp=+INPUT_PROP_TOPBUTTONPAD

@@ -1,0 +1,141 @@
+# ── You already had ──────────────────────────────────────────────────
+alias vim=nvim
+alias pbcopy="wl-copy"
+alias pbpaste="wl-paste"
+
+# ── Editor & Reload ──────────────────────────────────────────────────
+alias ez="nvim ~/.bashrc"
+alias va="nvim ~/.aliases"
+alias reload="source ~/.bashrc && echo 'Reloaded.'"
+alias sz="source ~/.bashrc && echo 'Bash refreshed.'"
+
+# ── Navigation / Listing (backed by Omarchy's eza) ──────────────────
+alias ls='eza -la --icons --group-directories-first --color=always'
+alias tree='eza --tree --icons --color=always --group-directories-first'
+alias t1='tree --level=1'
+alias t2='tree --level=2'
+
+# ── Clipboard (wayland) ─────────────────────────────────────────────
+# clip() — OSC52 + wl-copy fallback
+function clip() {
+  local content
+  [ -t 0 ] && content=$(cat "$@") || content=$(cat)
+  printf "\033]52;c;$(printf "%s" "$content" | base64 | tr -d '\n')\a"
+  echo "$content" | wl-copy 2>/dev/null
+  echo "📋 Clipboard handshake attempted (OSC52 + wl-copy)."
+}
+
+# ── Password Store ──────────────────────────────────────────────────
+function pss() {
+  local entry=$(cd ~/.password-store && find -L . -type f -name "*.gpg" \
+    | sed 's|^\./||;s|\.gpg$||' \
+    | fzf --prompt="🔑 Copy Pass: " --height=40% --reverse)
+  [[ -n "$entry" ]] && pass -c "$entry"
+}
+
+function psv() {
+  local entry=$(cd ~/.password-store && find -L . -type f -name "*.gpg" \
+    | sed 's|^\./||;s|\.gpg$||' \
+    | fzf --prompt="[View Entry]: " --height=40% --reverse)
+  [[ -n "$entry" ]] && pass "$entry"
+}
+
+function pse() {
+  local entry=$(cd ~/.password-store && find -L . -type f -name "*.gpg" \
+    | sed 's|^\./||;s|\.gpg$||' \
+    | fzf --prompt="📝 Edit Entry: " --height=40% --reverse)
+  [[ -n "$entry" ]] && EDITOR=nvim pass edit "$entry"
+}
+
+function psrm() {
+  local entry=$(find -L ~/.password-store -name "*.gpg" \
+    | sed "s|^${HOME}/.password-store/||;s|\.gpg$||" \
+    | fzf --prompt="🗑️ Select to REMOVE: " --height=40% --reverse)
+  if [[ -n "$entry" ]]; then
+    echo -e "\n--- 🔍 PREVIEW ---"
+    pass "$entry" | tail -n +2
+    echo -e "------------------\n"
+    echo -n "⚠️ Delete '$entry'? [y/N]: "
+    read -r choice
+    if [[ "$choice" =~ ^[Yy]$ ]]; then
+      pass rm "$entry" && pass git push && echo "✅ Removed and pushed."
+    else
+      echo "❌ Aborted."
+    fi
+  fi
+}
+
+alias pass-generate="pass generate --no-symbols --clip 20"
+
+# ── AI CLIs ──────────────────────────────────────────────────────────
+alias gemini='GEMINI_CLI_TRUST_WORKSPACE=true gemini'
+
+# ── Tree-copy (clean project tree to clipboard) ─────────────────────
+function tree-copy() {
+  local depth=${1:-2}
+  eza --tree --icons --group-directories-first \
+      --level="$depth" \
+      -I "node_modules|.git|.venv|bin|obj|vendor|.next|.turbo|dist" \
+      | clip
+}
+alias tc='tree-copy'
+alias tc3='tree-copy 3'
+
+# ── Modern CLI replacements ─────────────────────────────────────────
+alias cat="bat --paging=never"          # bat as cat (no pager, pipes cleanly)
+# rawcat for piping without line numbers: \cat file | wl-copy
+alias specs='fastfetch'                 # Omarchy ships fastfetch
+alias fd='fd --hidden --no-ignore'      # fd with dotfiles by default
+alias grep='rg'                         # ripgrep as grep
+
+# Rip out the Debian batcat alias in case it ever sneaks in
+unalias batcat 2>/dev/null; true
+
+# ── Quick Share (Packet — Android Nearby Share) ───────────────────
+alias share='localsend &>/dev/null & disown'   # Send/receive files with phone (LocalSend app)
+alias localsend='localsend &>/dev/null & disown'
+alias kdeconnect='kdeconnect-app &>/dev/null & disown'   # KDE Connect (WiFi file share)
+
+# ── Dictation Toggle ────────────────────────────────────────────────
+# Superwhisper = cloud (fast, 10k words/month free)
+# Voxtype = local (slower, no limits, all languages)
+alias dict-status='echo "Backend: $(cat ~/.config/omarchy/defaults/dictation)"; echo "Superwhisper: $(superwhisper status 2>&1 | head -1)"; systemctl --user is-active voxtype >/dev/null 2>&1 && echo "Voxtype: active" || echo "Voxtype: inactive"'
+alias dict-cloud='echo superwhisper > ~/.config/omarchy/defaults/dictation && omarchy-default-dictation && echo "✓ Dictation → Superwhisper (cloud, fast)"'
+alias dict-local='echo voxtype > ~/.config/omarchy/defaults/dictation && omarchy-default-dictation && echo "✓ Dictation → Voxtype (local, offline)"'
+
+# ── Yazi (terminal file browser) ────────────────────────────────────
+function y() {
+	local tmp cwd; tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
+	command yazi "$@" --cwd-file="$tmp"
+	IFS= read -r -d '' cwd < "$tmp"
+	[ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd" || builtin true
+	command rm -f -- "$tmp"
+}
+
+# ── Touchpad fix (SYNA329D I2C probe failure) ────────────────────
+alias touchpad='touchpad-fix'
+# Note: $HOME/.local/bin is in PATH; the script is at ~/.local/bin/touchpad-fix
+
+# ── Herdr World (browser dashboard for Herdr; local only) ───────────
+function hw() {
+	# "hw phone": show a login QR on screen; the image is deleted when the viewer closes.
+	if [ "${1:-}" = phone ]; then
+		local dir url
+		url="https://$(tailscale status --json | jq -r '.Self.DNSName | rtrimstr(".")')"
+		dir=$(mktemp -d "${XDG_RUNTIME_DIR:?}/hw-qr.XXXXXX") || return 1
+		printf '%s/?token=%s' "$url" "$(tr -d '\n' < ~/.config/herdr-world/auth-token)" | qrencode -s 8 -m 3 -o "$dir/herdr-world-login.png" &&
+			imv "$dir/herdr-world-login.png"
+		rm -rf "$dir"
+		return
+	fi
+	local root
+	root=$(herdr plugin list --json | jq -r '[..|objects|select(.plugin_id?=="ivoryheart.herdr-world" or .id?=="ivoryheart.herdr-world")|(.plugin_root//.root//.path)|strings][0] // empty')
+	[ -x "$root/server/herdr-world" ] || { echo "Herdr World plugin not found" >&2; return 1; }
+	if [ $# -ne 0 ]; then "$root/server/herdr-world" "$@"; return; fi
+	# If Tailscale Serve shares port 8787, tell World its HTTPS address.
+	local origin=""
+	if tailscale serve status 2>/dev/null | grep -q '127.0.0.1:8787'; then
+		origin="https://$(tailscale status --json | jq -r '.Self.DNSName | rtrimstr(".")')"
+	fi
+	HERDR_WORLD_DISABLE_UPDATE_CHECK=1 HERDR_WORLD_PUBLIC_ORIGIN="$origin" "$root/server/herdr-world" --host 127.0.0.1
+}

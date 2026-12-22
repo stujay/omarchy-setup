@@ -1,0 +1,8 @@
+blesh
+brlaser
+dirb
+forticlient-vpn
+packet
+responder
+whatweb
+zoom

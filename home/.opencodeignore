@@ -1,0 +1,15 @@
+# ── Secrets & credentials (never read by OpenCode) ──────────────────
+.config/env/secrets.env
+.local/share/opencode/auth.json
+
+# ── SSH, GPG, pass (identity material) ─────────────────────────────
+.ssh/
+.gnupg/
+.password-store/
+
+# ── Parrot archive secret subtrees ─────────────────────────────────
+archive/parrot-2026-11-22/**/secrets/
+
+# ── OS-level credentials & tokens ──────────────────────────────────
+.config/opencode/keys.json
+.config/opencode/auth.json

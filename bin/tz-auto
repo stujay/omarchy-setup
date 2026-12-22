@@ -1,0 +1,22 @@
+#!/bin/bash
+# Set the system timezone from IP geolocation, when it differs from the current one.
+# Runs periodically (tz-auto.timer) and once per login, so the laptop's clock
+# follows Jay wherever he actually is, without any manual timedatectl calls.
+set -euo pipefail
+
+resp=$(curl -s -m 8 "http://ip-api.com/json/?fields=status,timezone" || true)
+tz=$(echo "$resp" | grep -o '"timezone":"[^"]*"' | cut -d'"' -f4)
+
+if [ -z "$tz" ]; then
+  echo "tz-auto: could not determine timezone from geolocation, leaving as is" >&2
+  exit 0
+fi
+
+current=$(timedatectl show -p Timezone --value)
+
+if [ "$tz" != "$current" ]; then
+  timedatectl set-timezone "$tz"
+  echo "tz-auto: changed timezone $current -> $tz"
+else
+  echo "tz-auto: already $tz, no change"
+fi
