@@ -45,7 +45,7 @@ require("lazy").setup({
         -- "netrwPlugin",
         "tarPlugin",
         "tohtml",
-        "tutor",
+        -- "tutor",  -- re-enabled 2026-12-26 so :Tutor works
         "zipPlugin",
       },
     },

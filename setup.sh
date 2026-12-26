@@ -84,6 +84,17 @@ if [ -f "$DOTFILES_DIR/config/herdr/config.toml" ]; then
   echo "  Restored config/herdr/config.toml"
 fi
 
+# herdr-core (hc): separate runtime behind the Herdr mobile app. Installs beside herdr and
+# never touches Herdr TUI sessions or their auto-resume. Pinned; skipped if already there.
+if [ ! -x "$HOME/.local/bin/herdr-core" ] && ! command -v herdr-core >/dev/null 2>&1; then
+  curl -fsSL https://releases.herdr.dev/core/install.sh | HC_VERSION=0.1.23 sh \
+    || echo "  WARN: herdr-core not installed; run: curl -fsSL https://releases.herdr.dev/core/install.sh | sh"
+fi
+
+# vimtutor: no classic vim on Omarchy, so point the usual command at Neovim's :Tutor
+mkdir -p "$HOME/.local/bin"
+printf '#!/bin/sh\nexec nvim +Tutor "$@"\n' > "$HOME/.local/bin/vimtutor" && chmod 755 "$HOME/.local/bin/vimtutor"
+
 # Krita MCP helper (optional — only wires up if claude is installed)
 if [ -d "$DOTFILES_DIR/share/krita-mcp" ]; then
   mkdir -p "$HOME/.local/share"
