@@ -152,6 +152,8 @@ fi
 # one fails to compile), basic settings. lmms + soundfonts come from packages*.txt.
 # Set up another machine the same way: music-kit user@host
 [ -x "$HOME/.local/bin/music-kit" ] && DOTFILES_DIR="$DOTFILES_DIR" "$HOME/.local/bin/music-kit" || true
+# Bingo Night: 75-ball bingo caller app (offline page + launcher)
+[ -f "$DOTFILES_DIR/apps/bingo-night/install.sh" ] && bash "$DOTFILES_DIR/apps/bingo-night/install.sh" || true
 echo ""
 echo "=== Bootstrap complete! ==="
 echo "  Reboot or open a new terminal to apply."
