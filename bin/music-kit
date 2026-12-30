@@ -30,12 +30,13 @@ fi
 
 DOT=${DOTFILES_DIR:-$HOME/Work/dotfiles}
 ICONS=$HOME/.local/share/icons/hicolor/256x256/apps
+ICON_SRC=${MUSIC_KIT_ICONS:-$DOT/config/icons}
 APPS=$HOME/.local/share/applications
 mkdir -p "$ICONS" "$APPS" "$HOME/.local/bin" "$HOME/.config/neothesia"
 
 # ── Web apps ──
 for i in chrome-music-lab song-maker; do
-  [[ -f $ICONS/$i.png ]] || { [[ -f $DOT/config/icons/$i.png ]] && cp "$DOT/config/icons/$i.png" "$ICONS/"; }
+  [[ -f $ICONS/$i.png ]] || { [[ -f $ICON_SRC/$i.png ]] && cp "$ICON_SRC/$i.png" "$ICONS/"; }
 done
 webapp() { # name url icon
   [[ -f "$APPS/$1.desktop" ]] && return 0
