@@ -130,6 +130,7 @@ linux-omarchy
 linux-omarchy-headers
 linux-omarchy-v4l2loopback
 linux-omarchy-xpadneo
+lmms
 localsend
 lua51
 luarocks
@@ -220,6 +221,7 @@ slurp
 snapper
 socat
 sof-firmware
+soundfont-fluid
 sqlmap
 starship
 sudo

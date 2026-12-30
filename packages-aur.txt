@@ -2,6 +2,7 @@ blesh
 brlaser
 dirb
 forticlient-vpn
+freepats-salamander-sf2
 packet
 responder
 whatweb

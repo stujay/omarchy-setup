@@ -148,6 +148,10 @@ if [ -f "$DOTFILES_DIR/config/applications/LINE.desktop" ]; then
   echo "  LINE launcher installed (install the LINE extension from the Chrome Web Store for it to work)"
 fi
 
+# Music: Chrome Music Lab + Song Maker web apps, Neothesia (pinned official build; the AUR
+# one fails to compile), basic settings. lmms + soundfonts come from packages*.txt.
+# Set up another machine the same way: music-kit user@host
+[ -x "$HOME/.local/bin/music-kit" ] && DOTFILES_DIR="$DOTFILES_DIR" "$HOME/.local/bin/music-kit" || true
 echo ""
 echo "=== Bootstrap complete! ==="
 echo "  Reboot or open a new terminal to apply."

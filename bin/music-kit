@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# music-kit — MIDI keyboard music setup for Omarchy. Idempotent, no sudo.
+#   music-kit                 set up this machine
+#   music-kit user@host       set up another machine over SSH (e.g. kid@laptop)
+# Installs (no sudo):
+#   - Chrome Music Lab + Song Maker web apps (launchers + icons)
+#   - Neothesia v0.5.1 official Linux build -> ~/.local/bin/neothesia (AUR build fails:
+#     ffmpeg-sys-next vs Arch FFmpeg CUDA headers), checksum-pinned, + launcher
+#   - Neothesia settings: built-in synth + FluidR3_GM SoundFont (only if no settings yet)
+# Packages are separate (sudo): yay -S --needed lmms soundfont-fluid
+#   (Salamander grand = freepats-salamander-sf2, 1.27 GB; skip it on machines with 8 GB RAM or less)
+# If soundfont-fluid isn't installed, FluidR3_GM.sf2 is expected in ~/.local/share/neothesia/.
+set -euo pipefail
+
+if [[ ${1:-} == *@* ]]; then
+  host=$1
+  ssh "$host" 'mkdir -p ~/.local/bin'
+  scp -q "$0" "$host:.local/bin/music-kit"
+  # ship icons we have (the remote has no repo); the SoundFont too if it lacks the package
+  ssh "$host" 'mkdir -p ~/.local/share/icons/hicolor/256x256/apps ~/.local/share/neothesia'
+  for i in chrome-music-lab song-maker; do
+    f=$HOME/.local/share/icons/hicolor/256x256/apps/$i.png
+    [[ -f $f ]] && scp -q "$f" "$host:.local/share/icons/hicolor/256x256/apps/"
+  done
+  if ! ssh "$host" 'test -f /usr/share/soundfonts/FluidR3_GM.sf2 -o -f ~/.local/share/neothesia/FluidR3_GM.sf2'; then
+    [[ -f /usr/share/soundfonts/FluidR3_GM.sf2 ]] && scp -q /usr/share/soundfonts/FluidR3_GM.sf2 "$host:.local/share/neothesia/"
+  fi
+  exec ssh "$host" 'bash ~/.local/bin/music-kit'
+fi
+
+DOT=${DOTFILES_DIR:-$HOME/Work/dotfiles}
+ICONS=$HOME/.local/share/icons/hicolor/256x256/apps
+APPS=$HOME/.local/share/applications
+mkdir -p "$ICONS" "$APPS" "$HOME/.local/bin" "$HOME/.config/neothesia"
+
+# ── Web apps ──
+for i in chrome-music-lab song-maker; do
+  [[ -f $ICONS/$i.png ]] || { [[ -f $DOT/config/icons/$i.png ]] && cp "$DOT/config/icons/$i.png" "$ICONS/"; }
+done
+webapp() { # name url icon
+  [[ -f "$APPS/$1.desktop" ]] && return 0
+  omarchy-webapp-install "$1" "$2" "$ICONS/$3.png" >/dev/null 2>&1 || echo "  WARN: web app '$1' not installed"
+}
+webapp "Chrome Music Lab" "https://musiclab.chromeexperiments.com/" chrome-music-lab
+webapp "Song Maker" "https://musiclab.chromeexperiments.com/Song-Maker/" song-maker
+
+# ── Neothesia (pinned official build) ──
+NEO_VER=v0.5.1
+NEO_SHA=36f60f791f56ab224fd195f996b30d739904853ba11439ca8cf792d2b1567ba9
+if [[ ! -x $HOME/.local/bin/neothesia ]]; then
+  t=$(mktemp -d)
+  curl -fsSL -o "$t/n.zip" "https://github.com/PolyMeilex/Neothesia/releases/download/$NEO_VER/neothesia-ubuntu.zip"
+  echo "$NEO_SHA  $t/n.zip" | sha256sum -c --quiet
+  unzip -q -o "$t/n.zip" -d "$t/x"
+  install -m755 "$t/x/neothesia" "$HOME/.local/bin/neothesia"
+  rm -rf "$t"
+fi
+cat > "$APPS/neothesia.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Neothesia
+Comment=Falling-notes piano practice (MIDI)
+Exec=$HOME/.local/bin/neothesia
+Icon=audio-midi
+Terminal=false
+Categories=Audio;Music;Education;
+EOF
+
+# ── Neothesia settings (never overwrite existing ones) ──
+SF=/usr/share/soundfonts/FluidR3_GM.sf2
+[[ -f $SF ]] || SF=$HOME/.local/share/neothesia/FluidR3_GM.sf2
+S=$HOME/.config/neothesia/settings.ron
+if [[ ! -f $S ]]; then
+  if [[ -f $DOT/config/neothesia/settings.ron ]]; then
+    sed "s|soundfont_path: .*|soundfont_path: Some(\"$SF\"),|" "$DOT/config/neothesia/settings.ron" > "$S"
+  else
+    # minimal: Neothesia fills the rest with defaults
+    printf '(\n    synth: V1(\n        soundfont_path: Some("%s"),\n        audio_gain: 0.2,\n    ),\n)\n' "$SF" > "$S"
+  fi
+fi
+[[ -f $SF ]] || echo "  WARN: no FluidR3_GM.sf2 yet — run: yay -S --needed soundfont-fluid"
+update-desktop-database "$APPS" 2>/dev/null || true
+echo "  music-kit: Music Lab + Song Maker + Neothesia $NEO_VER ready on $(hostname)"
