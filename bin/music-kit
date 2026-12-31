@@ -56,12 +56,21 @@ if [[ ! -x $HOME/.local/bin/neothesia ]]; then
   install -m755 "$t/x/neothesia" "$HOME/.local/bin/neothesia"
   rm -rf "$t"
 fi
+# Low-latency wrapper: through PipeWire's ALSA plugin Neothesia's default buffer adds ~0.5 s key-to-sound.
+cat > "$HOME/.local/bin/neothesia-lowlat" <<'WRAP'
+#!/bin/sh
+# Small audio buffer for Neothesia (~21 ms). If the sound crackles, raise buffer-bytes to 16384.
+export PIPEWIRE_ALSA="{ alsa.buffer-bytes=8192 alsa.period-bytes=2048 }"
+export PIPEWIRE_LATENCY="256/48000"
+exec "$HOME/.local/bin/neothesia" "$@"
+WRAP
+chmod +x "$HOME/.local/bin/neothesia-lowlat"
 cat > "$APPS/neothesia.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Neothesia
 Comment=Falling-notes piano practice (MIDI)
-Exec=$HOME/.local/bin/neothesia
+Exec=$HOME/.local/bin/neothesia-lowlat
 Icon=audio-midi
 Terminal=false
 Categories=Audio;Music;Education;
@@ -75,7 +84,7 @@ if [[ ! -f $S ]]; then
   if [[ -f $DOT/config/neothesia/settings.ron ]]; then
     sed "s|soundfont_path: .*|soundfont_path: Some(\"$SF\"),|" "$DOT/config/neothesia/settings.ron" > "$S"
   else
-    # minimal: Neothesia fills the rest with defaults
+    # small file: Neothesia fills the rest with defaults
     printf '(\n    synth: V1(\n        soundfont_path: Some("%s"),\n        audio_gain: 0.2,\n    ),\n)\n' "$SF" > "$S"
   fi
 fi
